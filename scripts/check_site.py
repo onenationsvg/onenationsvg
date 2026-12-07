@@ -15,6 +15,7 @@ ERRORS = []
 # Public, canonical routes that should be discoverable in Google's sitemap.
 EXPECTED_ROUTES = {
     "/": "index.html",
+    "/links": "links.html",
     "/mens-collection": "mens-collection.html",
     "/womens-collection": "womens-collection.html",
     "/holiday-collection": "holiday-collection.html",
