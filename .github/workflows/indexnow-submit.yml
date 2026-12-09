@@ -1,0 +1,83 @@
+name: IndexNow URL notifications
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  submit-changed-pages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Notify IndexNow about changed pages
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          KEY_FILE="9f968473d1d161171080f07e9f73e6bb.txt"
+          KEY="$(tr -d '\r\n' < "$KEY_FILE")"
+          HOST="onenationsvg.dpdns.org"
+          KEY_LOCATION="https://${HOST}/${KEY_FILE}"
+
+          if [[ -z "$KEY" || "$KEY" != "${KEY_FILE%.txt}" ]]; then
+            echo "IndexNow key file is missing or does not match its filename."
+            exit 1
+          fi
+
+          REMOTE_KEY="$(curl --fail --silent --show-error "$KEY_LOCATION" | tr -d '\r\n')"
+          if [[ "$REMOTE_KEY" != "$KEY" ]]; then
+            echo "The public IndexNow key file could not be verified. No URLs were submitted."
+            exit 1
+          fi
+
+          if [[ -z "${BEFORE_SHA:-}" || "$BEFORE_SHA" =~ ^0+$ ]]; then
+            echo "No prior commit is available to compare; skipping safely."
+            exit 0
+          fi
+
+          mapfile -t URLS < <(
+            git diff --name-only "$BEFORE_SHA" "$AFTER_SHA" |
+            while IFS= read -r file; do
+              case "$file" in
+                index.html) echo "https://${HOST}/" ;;
+                *.html)
+                  page="${file%.html}"
+                  echo "https://${HOST}/${page}"
+                  ;;
+              esac
+            done |
+            sort -u
+          )
+
+          if [[ ${#URLS[@]} -eq 0 ]]; then
+            echo "No HTML pages changed; nothing to submit."
+            exit 0
+          fi
+
+          URL_JSON="$(printf '%s\n' "${URLS[@]}" | jq -R . | jq -s .)"
+          PAYLOAD="$(jq -n \
+            --arg host "$HOST" \
+            --arg key "$KEY" \
+            --arg keyLocation "$KEY_LOCATION" \
+            --argjson urlList "$URL_JSON" \
+            '{host:$host,key:$key,keyLocation:$keyLocation,urlList:$urlList}')"
+
+          curl --fail --silent --show-error \
+            -H "Content-Type: application/json; charset=utf-8" \
+            -d "$PAYLOAD" \
+            https://api.indexnow.org/indexnow
+
+          echo "Submitted ${#URLS[@]} changed page URL(s) to IndexNow."
