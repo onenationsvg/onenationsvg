@@ -8,7 +8,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE_URL = "https://onenationsvg.dpdns.org"
+BASE_URL = "https://www.onenationsvg.dpdns.org"
 PAGES = sorted(ROOT.glob("*.html"))
 ERRORS = []
 
@@ -138,7 +138,7 @@ def check_google_crawl_files():
 
         loc = loc_node.text.strip()
         parsed = urlparse(loc)
-        if parsed.scheme != "https" or parsed.netloc != "onenationsvg.dpdns.org":
+        if parsed.scheme != "https" or parsed.netloc != "www.onenationsvg.dpdns.org":
             ERRORS.append(f"sitemap URL is not on the canonical HTTPS host: {loc}")
             continue
         if parsed.query or parsed.fragment:
