@@ -76,6 +76,11 @@ def check_html_pages():
             ERRORS.append(f"{page.name}: missing accessible skip link or main-content target")
         if ":focus-visible" not in source:
             ERRORS.append(f"{page.name}: missing visible keyboard focus styling")
+        twitter_card_count = source.count('name="twitter:card"')
+        if twitter_card_count != 1:
+            ERRORS.append(
+                f"{page.name}: expected exactly one twitter:card meta tag, found {twitter_card_count}"
+            )
         if "prefers-reduced-motion" not in source:
             ERRORS.append(f"{page.name}: missing reduced-motion support")
         print(
@@ -169,7 +174,18 @@ def check_google_crawl_files():
 
     if not seen_urls:
         ERRORS.append("sitemap.xml contains no URLs")
-    print(f"Checked robots.txt and sitemap.xml: {len(seen_urls)} canonical URLs")
+
+    llms_path = ROOT / "llms.txt"
+    if llms_path.is_file():
+        llms_text = llms_path.read_text(encoding="utf-8")
+        if "https://www.instagram.com/onenationsvg" not in llms_text:
+            ERRORS.append("llms.txt must use the current @onenationsvg Instagram URL")
+        if "https://www.instagram.com/svg_onenation" in llms_text:
+            ERRORS.append("llms.txt contains the retired Instagram URL")
+    else:
+        ERRORS.append("llms.txt is missing from the site root")
+
+    print(f"Checked robots.txt, sitemap.xml and llms.txt: {len(seen_urls)} canonical URLs")
 
 
 check_html_pages()
